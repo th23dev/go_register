@@ -133,7 +133,7 @@ fun AddEditProductScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = costPrice,
-                            onValueChange = { costPrice = it },
+                            onValueChange = { if (it.count { char -> char == '.' } <= 1 && it.all { char -> char.isDigit() || char == '.' }) costPrice = it },
                             label = { Text("Preço Custo") },
                             prefix = { Text("R$ ") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -141,7 +141,7 @@ fun AddEditProductScreen(
                         )
                         OutlinedTextField(
                             value = sellingPrice,
-                            onValueChange = { sellingPrice = it },
+                            onValueChange = { if (it.count { char -> char == '.' } <= 1 && it.all { char -> char.isDigit() || char == '.' }) sellingPrice = it },
                             label = { Text("Preço Venda") },
                             prefix = { Text("R$ ") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -152,14 +152,14 @@ fun AddEditProductScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = stockQuantity,
-                            onValueChange = { stockQuantity = it },
+                            onValueChange = { if (it.count { char -> char == '.' } <= 1 && it.all { char -> char.isDigit() || char == '.' }) stockQuantity = it },
                             label = { Text("Qtd Atual") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             value = minStockThreshold,
-                            onValueChange = { minStockThreshold = it },
+                            onValueChange = { if (it.count { char -> char == '.' } <= 1 && it.all { char -> char.isDigit() || char == '.' }) minStockThreshold = it },
                             label = { Text("Estoque Mín") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f)

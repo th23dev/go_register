@@ -9,6 +9,8 @@ data class FinancialExit(
     val timestamp: Long,
     val description: String,
     val amount: Double,
+    val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val category: String? = null, // Expense category (Rent, Salary, Inventory Purchase, etc.)
-    val cashRegisterId: Long
+    val cashRegisterId: Long,
+    val isCancelled: Boolean = false
 )

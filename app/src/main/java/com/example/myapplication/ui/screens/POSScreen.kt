@@ -36,10 +36,24 @@ fun POSScreen(
     val products by productViewModel.products.collectAsState()
     val cartItems by saleViewModel.cartItems.collectAsState()
     val openRegister by cashRegisterViewModel.openRegister.collectAsState()
+    val saleError by saleViewModel.error.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
     var showCheckoutDialog by remember { mutableStateOf(false) }
     var showConfirmClearCart by remember { mutableStateOf(false) }
+
+    if (saleError != null) {
+        AlertDialog(
+            onDismissRequest = { saleViewModel.clearError() },
+            title = { Text("Erro na Venda") },
+            text = { Text(saleError!!) },
+            confirmButton = {
+                Button(onClick = { saleViewModel.clearError() }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
 
     val filteredProducts = products.filter { 
         it.name.contains(searchQuery, ignoreCase = true) || 
@@ -95,10 +109,16 @@ fun POSScreen(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(filteredProducts) { product ->
+                            val isOutOfStock = product.stockQuantity <= 0
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                onClick = { saleViewModel.addToCart(product, 1.0) },
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                onClick = { if (!isOutOfStock) saleViewModel.addToCart(product, 1.0) },
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isOutOfStock) 
+                                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f) 
+                                    else 
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                )
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
@@ -106,10 +126,29 @@ fun POSScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(product.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
-                                        Text("R$ %.2f / %s".format(product.sellingPrice, product.unit), style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            product.name, 
+                                            fontWeight = FontWeight.Bold, 
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = if (isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Row {
+                                            Text("R$ %.2f / %s".format(product.sellingPrice, product.unit), style = MaterialTheme.typography.bodySmall)
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                "Estoque: ${product.stockQuantity.toInt()}", 
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isOutOfStock) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        if (isOutOfStock) {
+                                            Text("PRODUTO ESGOTADO", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Black)
+                                        }
                                     }
-                                    Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
+                                    if (!isOutOfStock) {
+                                        Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             }
                         }

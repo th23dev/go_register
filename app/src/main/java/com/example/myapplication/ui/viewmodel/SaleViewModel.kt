@@ -25,11 +25,20 @@ class SaleViewModel @Inject constructor(
     fun addToCart(product: Product, quantity: Double) {
         val currentList = _cartItems.value.toMutableList()
         val existingIndex = currentList.indexOfFirst { it.product.id == product.id }
+        
         if (existingIndex >= 0) {
             val existingItem = currentList[existingIndex]
-            currentList[existingIndex] = existingItem.copy(quantity = existingItem.quantity + quantity)
+            val newQuantity = existingItem.quantity + quantity
+            
+            // Check if new quantity exceeds available stock
+            if (newQuantity <= product.stockQuantity) {
+                currentList[existingIndex] = existingItem.copy(quantity = newQuantity)
+            }
         } else {
-            currentList.add(CartItem(product, quantity))
+            // Check if quantity exceeds available stock
+            if (quantity <= product.stockQuantity) {
+                currentList.add(CartItem(product, quantity))
+            }
         }
         _cartItems.value = currentList
     }
@@ -42,33 +51,44 @@ class SaleViewModel @Inject constructor(
         _cartItems.value = emptyList()
     }
 
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
+
+    fun clearError() {
+        _error.value = null
+    }
+
     fun checkout(paymentMethod: PaymentMethod, userId: Long, cashRegisterId: Long) {
         val items = _cartItems.value
         if (items.isEmpty()) return
 
         viewModelScope.launch {
-            val total = items.sumOf { it.product.sellingPrice * it.quantity }
-            val sale = Sale(
-                timestamp = System.currentTimeMillis(),
-                totalAmount = total,
-                finalAmount = total,
-                paymentMethod = paymentMethod,
-                userId = userId,
-                cashRegisterId = cashRegisterId
-            )
-
-            val saleItems = items.map { cartItem ->
-                SaleItem(
-                    saleId = 0, // Handled by repository/dao transaction
-                    productId = cartItem.product.id,
-                    quantity = cartItem.quantity,
-                    unitPrice = cartItem.product.sellingPrice,
-                    subtotal = cartItem.product.sellingPrice * cartItem.quantity
+            try {
+                val total = items.sumOf { it.product.sellingPrice * it.quantity }
+                val sale = Sale(
+                    timestamp = System.currentTimeMillis(),
+                    totalAmount = total,
+                    finalAmount = total,
+                    paymentMethod = paymentMethod,
+                    userId = userId,
+                    cashRegisterId = cashRegisterId
                 )
-            }
 
-            repository.completeSale(sale, saleItems)
-            clearCart()
+                val saleItems = items.map { cartItem ->
+                    SaleItem(
+                        saleId = 0, // Handled by repository/dao transaction
+                        productId = cartItem.product.id,
+                        quantity = cartItem.quantity,
+                        unitPrice = cartItem.product.sellingPrice,
+                        subtotal = cartItem.product.sellingPrice * cartItem.quantity
+                    )
+                }
+
+                repository.completeSale(sale, saleItems)
+                clearCart()
+            } catch (e: Exception) {
+                _error.value = e.message ?: "Erro desconhecido ao finalizar venda"
+            }
         }
     }
 }

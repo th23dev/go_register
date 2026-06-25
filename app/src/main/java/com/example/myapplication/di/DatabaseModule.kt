@@ -24,7 +24,8 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             "cash_inventory_db"
-        ).addCallback(object : RoomDatabase.Callback() {
+        ).fallbackToDestructiveMigration()
+        .addCallback(object : RoomDatabase.Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
                 // Insert default admin user

@@ -28,6 +28,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import com.example.myapplication.ui.navigation.Screen
 import com.example.myapplication.ui.screens.*
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -89,7 +91,7 @@ class MainActivity : ComponentActivity() {
                         onLoginSuccess = { /* NavHost handles this via state */ }
                     )
                 } else {
-                    MainScreen(authViewModel)
+                    MainScreen(authViewModel, themeViewModel)
                 }
             }
         }
@@ -97,7 +99,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun MainScreen(authViewModel: AuthViewModel) {
+fun MainScreen(authViewModel: AuthViewModel, themeViewModel: ThemeViewModel) {
     val navController = rememberNavController()
     val currentUser by authViewModel.currentUser.collectAsState()
     
@@ -212,7 +214,8 @@ fun MainScreen(authViewModel: AuthViewModel) {
                 SettingsScreen(
                     onLogout = { authViewModel.logout() },
                     onNavigateToReports = { navController.navigate(Screen.Reports.route) },
-                    themeViewModel = hiltViewModel()
+                    onNavigateToCashHistory = { navController.navigate(Screen.CashHistory.route) },
+                    themeViewModel = themeViewModel
                 )
             }
             
@@ -227,6 +230,13 @@ fun MainScreen(authViewModel: AuthViewModel) {
                 )
             }
 
+            composable(Screen.CashHistory.route) {
+                CashHistoryScreen(
+                    viewModel = hiltViewModel(),
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
         }
     }
 }
@@ -235,6 +245,7 @@ fun MainScreen(authViewModel: AuthViewModel) {
 fun SettingsScreen(
     onLogout: () -> Unit, 
     onNavigateToReports: () -> Unit,
+    onNavigateToCashHistory: () -> Unit,
     themeViewModel: ThemeViewModel
 ) {
     var showLogoutConfirm by remember { mutableStateOf(false) }
@@ -302,6 +313,27 @@ fun SettingsScreen(
                 Column {
                     Text("Relatórios e Exportação", fontWeight = FontWeight.Bold)
                     Text("PDF, Excel e Backup de dados", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, modifier = Modifier.size(16.dp), tint = Color.LightGray)
+            }
+        }
+        
+        Spacer(modifier = Modifier.height(8.dp))
+
+        ElevatedCard(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onNavigateToCashHistory
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.History, null, tint = MaterialTheme.colorScheme.primary)
+                Spacer(modifier = Modifier.width(16.dp))
+                Column {
+                    Text("Histórico de Caixa", fontWeight = FontWeight.Bold)
+                    Text("Horários e saldos de fechamento", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(modifier = Modifier.weight(1f))
                 Icon(Icons.AutoMirrored.Filled.ArrowForwardIos, null, modifier = Modifier.size(16.dp), tint = Color.LightGray)

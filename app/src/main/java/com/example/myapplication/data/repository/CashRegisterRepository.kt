@@ -12,7 +12,7 @@ import javax.inject.Singleton
 class CashRegisterRepository @Inject constructor(
     private val cashRegisterDao: CashRegisterDao
 ) {
-    suspend fun getOpenRegister(): CashRegister? = cashRegisterDao.getOpenRegister()
+    fun getOpenRegister(): Flow<CashRegister?> = cashRegisterDao.getOpenRegister()
 
     suspend fun openRegister(initialBalance: Double, userId: Long) {
         val register = CashRegister(
@@ -44,4 +44,17 @@ class CashRegisterRepository @Inject constructor(
     fun getRecentEntries(limit: Int): Flow<List<FinancialEntry>> = cashRegisterDao.getRecentEntries(limit)
 
     fun getRecentExits(limit: Int): Flow<List<FinancialExit>> = cashRegisterDao.getRecentExits(limit)
+
+    suspend fun cancelEntry(entryId: Long) = cashRegisterDao.cancelEntry(entryId)
+
+    suspend fun cancelExit(exitId: Long) = cashRegisterDao.cancelExit(exitId)
+
+    fun getEntriesForDay(timestamp: Long): Flow<List<FinancialEntry>> = cashRegisterDao.getEntriesFromTimestamp(timestamp)
+
+    fun getExitsForDay(timestamp: Long): Flow<List<FinancialExit>> = cashRegisterDao.getExitsFromTimestamp(timestamp)
+
+    fun getAllRegisters(): Flow<List<CashRegister>> = cashRegisterDao.getAllRegisters()
+
+    fun getAllRegistersWithReports(): Flow<List<com.example.myapplication.data.dao.CashRegisterReport>> = 
+        cashRegisterDao.getAllRegistersWithReports()
 }

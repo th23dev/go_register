@@ -25,4 +25,26 @@ interface SaleDao {
 
     @Query("SELECT * FROM sales ORDER BY timestamp DESC LIMIT :limit")
     fun getRecentSales(limit: Int): Flow<List<Sale>>
+
+    @Query("UPDATE sales SET isCancelled = 1 WHERE id = :saleId")
+    suspend fun cancelSale(saleId: Long)
+
+    @Query("SELECT * FROM sale_items WHERE saleId = :saleId")
+    suspend fun getItemsForSale(saleId: Long): List<SaleItem>
+
+    @Query("""
+        SELECT s.*, GROUP_CONCAT(CAST(si.quantity AS INTEGER) || 'x ' || p.name, ', ') as productNames
+        FROM sales s 
+        LEFT JOIN sale_items si ON s.id = si.saleId 
+        LEFT JOIN products p ON si.productId = p.id 
+        GROUP BY s.id 
+        ORDER BY s.timestamp DESC 
+        LIMIT :limit
+    """)
+    fun getRecentSalesWithProductNames(limit: Int): Flow<List<SaleWithProductNames>>
 }
+
+data class SaleWithProductNames(
+    @Embedded val sale: Sale,
+    val productNames: String?
+)

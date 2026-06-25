@@ -12,7 +12,8 @@ data class Sale(
     val finalAmount: Double,
     val paymentMethod: PaymentMethod,
     val userId: Long, // Operator who made the sale
-    val cashRegisterId: Long // ID of the open cash register session
+    val cashRegisterId: Long, // ID of the open cash register session
+    val isCancelled: Boolean = false
 )
 
 enum class PaymentMethod {

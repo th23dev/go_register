@@ -11,9 +11,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.data.model.PaymentMethod
 import com.example.myapplication.ui.viewmodel.CashRegisterViewModel
 import java.text.SimpleDateFormat
 import java.util.*
@@ -25,10 +27,11 @@ fun CashControlScreen(viewModel: CashRegisterViewModel) {
     var initialBalance by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var selectedPaymentMethod by remember { mutableStateOf(PaymentMethod.CASH) }
+    var closingBalance by remember { mutableStateOf("") }
 
     // Dialog states
-    var showEntryConfirm by remember { mutableStateOf(false) }
-    var showExitConfirm by remember { mutableStateOf(false) }
+    var showPaymentMethodDialog by remember { mutableStateOf<TransactionType?>(null) }
     var showCloseConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -87,7 +90,7 @@ fun CashControlScreen(viewModel: CashRegisterViewModel) {
                         
                         OutlinedTextField(
                             value = initialBalance,
-                            onValueChange = { initialBalance = it },
+                            onValueChange = { if (it.count { char -> char == '.' } <= 1 && it.all { char -> char.isDigit() || char == '.' }) initialBalance = it },
                             label = { Text("Saldo Inicial de Abertura") },
                             placeholder = { Text("0.00") },
                             prefix = { Text("R$ ") },
@@ -148,7 +151,7 @@ fun CashControlScreen(viewModel: CashRegisterViewModel) {
                         
                         OutlinedTextField(
                             value = amount,
-                            onValueChange = { amount = it },
+                            onValueChange = { if (it.count { char -> char == '.' } <= 1 && it.all { char -> char.isDigit() || char == '.' }) amount = it },
                             label = { Text("Valor do Lançamento") },
                             prefix = { Text("R$ ") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -168,7 +171,7 @@ fun CashControlScreen(viewModel: CashRegisterViewModel) {
                         
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { if (amount.isNotBlank()) showEntryConfirm = true },
+                                onClick = { if (amount.isNotBlank()) showPaymentMethodDialog = TransactionType.ENTRY },
                                 modifier = Modifier.weight(1f).height(50.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
                             ) {
@@ -176,7 +179,7 @@ fun CashControlScreen(viewModel: CashRegisterViewModel) {
                                 Text("ENTRADA")
                             }
                             Button(
-                                onClick = { if (amount.isNotBlank()) showExitConfirm = true },
+                                onClick = { if (amount.isNotBlank()) showPaymentMethodDialog = TransactionType.EXIT },
                                 modifier = Modifier.weight(1f).height(50.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                             ) {
@@ -204,45 +207,97 @@ fun CashControlScreen(viewModel: CashRegisterViewModel) {
         }
     }
 
-    // Confirmation Dialogs
-    if (showEntryConfirm) {
-        ConfirmationDialog(
-            title = "Confirmar Entrada",
-            message = "Deseja realizar uma entrada de R$ $amount no caixa?",
-            onConfirm = {
-                openRegister?.let { viewModel.addEntry(amount.toDoubleOrNull() ?: 0.0, description, "Manual", it.id) }
-                amount = ""; description = ""; showEntryConfirm = false
+    // Payment Method Selection Dialog
+    if (showPaymentMethodDialog != null) {
+        AlertDialog(
+            onDismissRequest = { showPaymentMethodDialog = null },
+            title = { Text("Forma de Pagamento / Origem", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PaymentMethod.entries.forEach { method ->
+                        val label: String
+                        val icon: ImageVector
+                        
+                        when(method) {
+                            PaymentMethod.PIX -> { label = "Pix"; icon = Icons.Default.QrCode }
+                            PaymentMethod.CASH -> { label = "Dinheiro"; icon = Icons.Default.Payments }
+                            PaymentMethod.DEBIT_CARD -> { label = "Cartão de Débito"; icon = Icons.Default.CreditCard }
+                            PaymentMethod.CREDIT_CREDIT -> { label = "Cartão de Crédito"; icon = Icons.Default.CreditCard }
+                        }
+                        
+                        OutlinedButton(
+                            onClick = {
+                                val valAmount = amount.toDoubleOrNull() ?: 0.0
+                                openRegister?.let {
+                                    if (showPaymentMethodDialog == TransactionType.ENTRY) {
+                                        viewModel.addEntry(valAmount, description, "Manual", it.id, method)
+                                    } else {
+                                        viewModel.addExit(valAmount, description, "Manual", it.id, method)
+                                    }
+                                }
+                                amount = ""; description = ""; showPaymentMethodDialog = null
+                            },
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            shape = MaterialTheme.shapes.medium
+                        ) {
+                            Icon(icon, null)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(label, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
             },
-            onDismiss = { showEntryConfirm = false }
-        )
-    }
-
-    if (showExitConfirm) {
-        ConfirmationDialog(
-            title = "Confirmar Saída (Sangria)",
-            message = "Deseja realizar uma retirada de R$ $amount do caixa?",
-            onConfirm = {
-                openRegister?.let { viewModel.addExit(amount.toDoubleOrNull() ?: 0.0, description, "Manual", it.id) }
-                amount = ""; description = ""; showExitConfirm = false
-            },
-            onDismiss = { showExitConfirm = false },
-            isDanger = true
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showPaymentMethodDialog = null }) { Text("CANCELAR") }
+            }
         )
     }
 
     if (showCloseConfirm) {
-        ConfirmationDialog(
-            title = "Fechar Caixa",
-            message = "Tem certeza que deseja encerrar o expediente e fechar o caixa agora?",
-            onConfirm = {
-                openRegister?.let { viewModel.closeRegister(it, 0.0) }
-                showCloseConfirm = false
+        AlertDialog(
+            onDismissRequest = { showCloseConfirm = false },
+            title = { Text("Fechar Caixa", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("Confirme o valor total em dinheiro presente no caixa para encerrar o expediente.")
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = closingBalance,
+                        onValueChange = { if (it.count { char -> char == '.' } <= 1 && it.all { char -> char.isDigit() || char == '.' }) closingBalance = it },
+                        label = { Text("Saldo Final de Fechamento") },
+                        prefix = { Text("R$ ") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             },
-            onDismiss = { showCloseConfirm = false },
-            confirmText = "FECHAR CAIXA",
-            isDanger = true
+            confirmButton = {
+                Button(
+                    onClick = {
+                        openRegister?.let { viewModel.closeRegister(it, closingBalance.toDoubleOrNull() ?: 0.0) }
+                        closingBalance = ""
+                        showCloseConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("FECHAR CAIXA")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { 
+                    showCloseConfirm = false 
+                    closingBalance = ""
+                }) {
+                    Text("CANCELAR")
+                }
+            }
         )
     }
+}
+
+enum class TransactionType {
+    ENTRY, EXIT
 }
 
 @Composable

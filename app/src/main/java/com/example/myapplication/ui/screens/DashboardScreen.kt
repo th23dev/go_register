@@ -6,14 +6,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.myapplication.data.model.PaymentMethod
@@ -39,167 +38,263 @@ fun DashboardScreen(viewModel: DashboardViewModel) {
     val dateFormat = SimpleDateFormat("dd 'de' MMMM", Locale("pt", "BR"))
     val timeFormat = SimpleDateFormat("HH'h'mm", Locale("pt", "BR"))
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Text(
-                text = "Resumo Financeiro",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
+    var selectedTransaction by remember { mutableStateOf<DashboardTransaction?>(null) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var password by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(text = "Rendimento do Dia", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = "R$ %.2f".format(totalRevenue),
-                        style = MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    
-                    Spacer(modifier = Modifier.height(8.dp))
-                    
-                    val comparisonText = if (comparison >= 0) {
-                        "↑ %.1f%% em relação a ontem".format(comparison)
-                    } else {
-                        "↓ %.1f%% em relação a ontem".format(Math.abs(comparison))
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Resumo Financeiro",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(text = "Rendimento do Dia", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "R$ %.2f".format(totalRevenue),
+                            style = MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        val comparisonText = if (comparison >= 0) {
+                            "↑ %.1f%% em relação a ontem".format(comparison)
+                        } else {
+                            "↓ %.1f%% em relação a ontem".format(Math.abs(comparison))
+                        }
+                        val comparisonColor = if (comparison >= 0) Color(0xFF2E7D32) else Color.Red
+                        
+                        Text(
+                            text = comparisonText,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = comparisonColor,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
-                    val comparisonColor = if (comparison >= 0) Color(0xFF2E7D32) else Color.Red
-                    
-                    Text(
-                        text = comparisonText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = comparisonColor,
-                        fontWeight = FontWeight.SemiBold
+                }
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    SummaryCard(
+                        title = "Rendimento Semanal",
+                        value = "R$ %.2f".format(weeklyRevenue),
+                        modifier = Modifier.weight(1f),
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                    )
+                    SummaryCard(
+                        title = "Transações (Hoje)",
+                        value = transactionCount.toString(),
+                        modifier = Modifier.weight(1f),
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
                     )
                 }
             }
-        }
 
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                SummaryCard(
-                    title = "Rendimento Semanal",
-                    value = "R$ %.2f".format(weeklyRevenue),
-                    modifier = Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                )
-                SummaryCard(
-                    title = "Transações (Hoje)",
-                    value = transactionCount.toString(),
-                    modifier = Modifier.weight(1f),
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
+            item {
+                Text(
+                    text = "Extrato Recente",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
-        }
 
-        item {
-            Text(
-                text = "Extrato Recente",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
+            // Group transactions by date
+            val groupedTransactions = recentTransactions.groupBy { 
+                val cal = Calendar.getInstance().apply { timeInMillis = it.timestamp }
+                cal.set(Calendar.HOUR_OF_DAY, 0)
+                cal.set(Calendar.MINUTE, 0)
+                cal.set(Calendar.SECOND, 0)
+                cal.set(Calendar.MILLISECOND, 0)
+                cal.timeInMillis
+            }
 
-        // Group transactions by date
-        val groupedTransactions = recentTransactions.groupBy { 
-            val cal = Calendar.getInstance().apply { timeInMillis = it.timestamp }
-            cal.set(Calendar.HOUR_OF_DAY, 0)
-            cal.set(Calendar.MINUTE, 0)
-            cal.set(Calendar.SECOND, 0)
-            cal.set(Calendar.MILLISECOND, 0)
-            cal.timeInMillis
-        }
+            groupedTransactions.forEach { (dateMillis, transactions) ->
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = dateFormat.format(Date(dateMillis)),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        val dayTotal = transactions.filter { !it.isCancelled }.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
+                        Text(
+                            text = "Saldo do dia R$ %.2f".format(dayTotal),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                
+                items(transactions) { transaction ->
+                    TransactionListItem(
+                        transaction = transaction,
+                        timeString = timeFormat.format(Date(transaction.timestamp)),
+                        onCancelClick = {
+                            selectedTransaction = transaction
+                            showPasswordDialog = true
+                        }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(start = 56.dp), thickness = 0.5.dp, color = Color.LightGray)
+                }
+            }
 
-        groupedTransactions.forEach { (dateMillis, transactions) ->
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Text(
-                        text = dateFormat.format(Date(dateMillis)),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    val dayTotal = transactions.sumOf { if (it.type == TransactionType.INCOME) it.amount else -it.amount }
-                    Text(
-                        text = "Saldo do dia R$ %.2f".format(dayTotal),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Text(
+                    text = "Produtos com Baixo Estoque",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
+            if (lowStockProducts.isEmpty()) {
+                item {
+                    Text("Nenhum produto com estoque baixo.", style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                items(lowStockProducts) { product ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .padding(16.dp)
+                                .fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text(text = product.name, fontWeight = FontWeight.Bold)
+                                Text(text = "EAN: ${product.barcode ?: "-"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = "${product.stockQuantity} ${product.unit}",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(text = "Mín: ${product.minStockThreshold}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                 }
             }
             
-            items(transactions) { transaction ->
-                TransactionListItem(
-                    transaction = transaction,
-                    timeString = timeFormat.format(Date(transaction.timestamp))
-                )
-                HorizontalDivider(modifier = Modifier.padding(start = 56.dp), thickness = 0.5.dp, color = Color.LightGray)
-            }
-        }
-
-        item {
-            Text(
-                text = "Produtos com Baixo Estoque",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-        }
-
-        if (lowStockProducts.isEmpty()) {
             item {
-                Text("Nenhum produto com estoque baixo.", style = MaterialTheme.typography.bodyMedium)
+                Spacer(modifier = Modifier.height(32.dp))
             }
-        } else {
-            items(lowStockProducts) { product ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .padding(16.dp)
-                            .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text(text = product.name, fontWeight = FontWeight.Bold)
-                            Text(text = "EAN: ${product.barcode ?: "-"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "${product.stockQuantity} ${product.unit}",
-                                color = MaterialTheme.colorScheme.error,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(text = "Mín: ${product.minStockThreshold}", style = MaterialTheme.typography.bodySmall)
-                        }
+        }
+    }
+
+    if (showPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = { 
+                showPasswordDialog = false
+                password = ""
+                errorMessage = null
+            },
+            title = { Text("Senha do Administrador") },
+            text = {
+                Column {
+                    val type = when {
+                        selectedTransaction?.saleId != null -> "venda"
+                        selectedTransaction?.entryId != null -> "entrada"
+                        selectedTransaction?.exitId != null -> "saída"
+                        else -> "transação"
+                    }
+                    Text("Digite a senha para confirmar o cancelamento da $type.")
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("Senha") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        isError = errorMessage != null,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (errorMessage != null) {
+                        Text(
+                            text = errorMessage!!,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
                 }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        selectedTransaction?.let { trans ->
+                            val onSuccess = {
+                                showPasswordDialog = false
+                                password = ""
+                                errorMessage = null
+                            }
+                            val onError = { msg: String -> errorMessage = msg }
+
+                            when {
+                                trans.saleId != null -> viewModel.cancelSale(trans.saleId, password, onSuccess, onError)
+                                trans.entryId != null -> viewModel.cancelEntry(trans.entryId, password, onSuccess, onError)
+                                trans.exitId != null -> viewModel.cancelExit(trans.exitId, password, onSuccess, onError)
+                            }
+                        }
+                    }
+                ) {
+                    Text("CONFIRMAR")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { 
+                    showPasswordDialog = false 
+                    password = ""
+                    errorMessage = null
+                }) {
+                    Text("CANCELAR")
+                }
             }
-        }
+        )
     }
 }
 
 @Composable
-fun TransactionListItem(transaction: DashboardTransaction, timeString: String) {
+fun TransactionListItem(
+    transaction: DashboardTransaction, 
+    timeString: String,
+    onCancelClick: () -> Unit
+) {
     val icon: ImageVector = when (transaction.paymentMethod) {
         PaymentMethod.PIX -> Icons.Default.QrCode
         PaymentMethod.CASH -> Icons.Default.Payments
@@ -207,7 +302,14 @@ fun TransactionListItem(transaction: DashboardTransaction, timeString: String) {
         else -> if (transaction.type == TransactionType.INCOME) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward
     }
 
-    val amountColor = if (transaction.type == TransactionType.INCOME) Color(0xFF2E7D32) else Color.Black
+    val amountColor = if (transaction.isCancelled) {
+        Color.Gray
+    } else if (transaction.type == TransactionType.INCOME) {
+        Color(0xFF2E7D32)
+    } else {
+        Color.Black
+    }
+    
     val amountPrefix = if (transaction.type == TransactionType.INCOME) "+ " else "- "
 
     Row(
@@ -219,7 +321,7 @@ fun TransactionListItem(transaction: DashboardTransaction, timeString: String) {
         Surface(
             modifier = Modifier.size(40.dp),
             shape = androidx.compose.foundation.shape.CircleShape,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+            color = if (transaction.isCancelled) Color.LightGray.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
             border = androidx.compose.foundation.BorderStroke(0.5.dp, Color.LightGray)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -227,7 +329,7 @@ fun TransactionListItem(transaction: DashboardTransaction, timeString: String) {
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (transaction.isCancelled) Color.Gray else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -235,11 +337,36 @@ fun TransactionListItem(transaction: DashboardTransaction, timeString: String) {
         Spacer(modifier = Modifier.width(16.dp))
         
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = transaction.title, 
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = transaction.title, 
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = if (transaction.isCancelled) Color.Gray else Color.Unspecified,
+                    modifier = Modifier.weight(1f, fill = false),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+                if (transaction.isCancelled) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = MaterialTheme.shapes.extraSmall
+                    ) {
+                        Text(
+                            "CANCELADA",
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontWeight = FontWeight.Bold,
+                            softWrap = false
+                        )
+                    }
+                }
+            }
             Text(
                 text = transaction.subtitle,
                 style = MaterialTheme.typography.bodySmall,
@@ -252,13 +379,31 @@ fun TransactionListItem(transaction: DashboardTransaction, timeString: String) {
                 text = "$amountPrefix R$ %.2f".format(transaction.amount),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
-                color = amountColor
+                color = amountColor,
+                textDecoration = if (transaction.isCancelled) androidx.compose.ui.text.style.TextDecoration.LineThrough else null
             )
-            Text(
-                text = timeString,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            
+            val isCancellable = (transaction.saleId != null || transaction.entryId != null || transaction.exitId != null)
+            
+            if (isCancellable && !transaction.isCancelled) {
+                IconButton(
+                    onClick = onCancelClick,
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Cancel, 
+                        contentDescription = "Cancelar",
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            } else {
+                Text(
+                    text = timeString,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

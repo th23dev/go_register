@@ -9,6 +9,8 @@ data class FinancialEntry(
     val timestamp: Long,
     val description: String,
     val amount: Double,
+    val paymentMethod: PaymentMethod = PaymentMethod.CASH,
     val category: String? = null,
-    val cashRegisterId: Long
+    val cashRegisterId: Long,
+    val isCancelled: Boolean = false
 )

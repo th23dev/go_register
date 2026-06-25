@@ -1,0 +1,146 @@
+package com.example.myapplication.ui.viewmodel
+
+import androidx.lifecycle.ViewModel
+import com.example.myapplication.data.model.PaymentMethod
+import com.example.myapplication.data.model.Product
+import com.example.myapplication.data.model.Sale
+import com.example.myapplication.data.repository.CashRegisterRepository
+import com.example.myapplication.data.repository.ProductRepository
+import com.example.myapplication.data.repository.SaleRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.*
+import java.util.*
+import javax.inject.Inject
+
+@HiltViewModel
+class DashboardViewModel @Inject constructor(
+    private val saleRepository: SaleRepository,
+    private val productRepository: ProductRepository,
+    private val cashRegisterRepository: CashRegisterRepository
+) : ViewModel() {
+
+    private val calendar = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+
+    val todaySales: Flow<List<Sale>> = saleRepository.getSalesForDay(calendar.timeInMillis)
+
+    val totalRevenueToday: Flow<Double> = todaySales.map { sales ->
+        sales.sumOf { it.totalAmount }
+    }
+
+    val transactionCountToday: Flow<Int> = todaySales.map { it.size }
+
+    val lowStockProducts: Flow<List<Product>> = productRepository.getLowStockProducts()
+
+    val yesterdayRevenue: Flow<Double> = flow {
+        val yesterday = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, -1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        saleRepository.getSalesForDay(yesterday.timeInMillis).collect { sales ->
+            emit(sales.sumOf { it.totalAmount })
+        }
+    }
+
+    val weeklyRevenue: Flow<Double> = flow {
+        val lastWeek = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, -7)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        saleRepository.getSalesForDay(lastWeek.timeInMillis).collect { sales ->
+            emit(sales.sumOf { it.totalAmount })
+        }
+    }
+
+    val revenueComparison: Flow<Double> = combine(totalRevenueToday, yesterdayRevenue) { today, yesterday ->
+        if (yesterday == 0.0) {
+            if (today > 0.0) 100.0 else 0.0
+        } else {
+            ((today - yesterday) / yesterday) * 100.0
+        }
+    }
+
+    val recentTransactions: Flow<List<DashboardTransaction>> = combine(
+        saleRepository.getRecentSales(20),
+        cashRegisterRepository.getRecentEntries(20),
+        cashRegisterRepository.getRecentExits(20)
+    ) { sales, entries, exits ->
+        val transactions = mutableListOf<DashboardTransaction>()
+        
+        sales.forEach { sale ->
+            transactions.add(
+                DashboardTransaction(
+                    id = "sale_${sale.id}",
+                    title = when(sale.paymentMethod) {
+                        PaymentMethod.PIX -> "Pix recebido"
+                        PaymentMethod.CASH -> "Recebimento em Dinheiro"
+                        PaymentMethod.DEBIT_CARD -> "Cartão de Débito"
+                        PaymentMethod.CREDIT_CREDIT -> "Cartão de Crédito"
+                    },
+                    subtitle = "Venda #${sale.id}",
+                    amount = sale.finalAmount,
+                    timestamp = sale.timestamp,
+                    type = TransactionType.INCOME,
+                    paymentMethod = sale.paymentMethod
+                )
+            )
+        }
+        
+        entries.forEach { entry ->
+            transactions.add(
+                DashboardTransaction(
+                    id = "entry_${entry.id}",
+                    title = "Entrada Manual",
+                    subtitle = entry.description,
+                    amount = entry.amount,
+                    timestamp = entry.timestamp,
+                    type = TransactionType.INCOME
+                )
+            )
+        }
+        
+        exits.forEach { exit ->
+            transactions.add(
+                DashboardTransaction(
+                    id = "exit_${exit.id}",
+                    title = "Pagamento / Saída",
+                    subtitle = exit.description,
+                    amount = exit.amount,
+                    timestamp = exit.timestamp,
+                    type = TransactionType.EXPENSE
+                )
+            )
+        }
+        
+        transactions.sortedByDescending { it.timestamp }
+    }
+
+    val weeklySalesData: Flow<Map<String, Double>> = flow {
+        val data = mutableMapOf<String, Double>()
+        emit(data)
+    }
+}
+
+data class DashboardTransaction(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val amount: Double,
+    val timestamp: Long,
+    val type: TransactionType,
+    val paymentMethod: PaymentMethod? = null
+)
+
+enum class TransactionType {
+    INCOME, EXPENSE
+}

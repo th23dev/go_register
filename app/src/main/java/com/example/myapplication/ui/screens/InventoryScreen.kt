@@ -32,24 +32,58 @@ fun InventoryScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Gerenciamento de Estoque", fontWeight = FontWeight.Bold) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                actions = {
-                    IconButton(onClick = onViewHistory) {
-                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Histórico", tint = MaterialTheme.colorScheme.onPrimary)
-                    }
-                    TextButton(onClick = onManageCategories) { 
-                        Text("Categorias", color = MaterialTheme.colorScheme.onPrimary) 
-                    }
-                    TextButton(onClick = onManageSuppliers) { 
-                        Text("Fornecedores", color = MaterialTheme.colorScheme.onPrimary) 
+            Surface(
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shadowElevation = 4.dp
+            ) {
+                Column {
+                    TopAppBar(
+                        title = { 
+                            Text(
+                                "Estoque", 
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            ) 
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent,
+                            titleContentColor = MaterialTheme.colorScheme.onPrimary,
+                            actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        actions = {
+                            IconButton(onClick = onViewHistory) {
+                                Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Histórico")
+                            }
+                        }
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AssistChip(
+                            onClick = onManageCategories,
+                            label = { Text("Categorias") },
+                            colors = AssistChipDefaults.assistChipColors(
+                                labelColor = MaterialTheme.colorScheme.onPrimary,
+                                containerColor = Color.White.copy(alpha = 0.2f)
+                            ),
+                            border = null
+                        )
+                        AssistChip(
+                            onClick = onManageSuppliers,
+                            label = { Text("Fornecedores") },
+                            colors = AssistChipDefaults.assistChipColors(
+                                labelColor = MaterialTheme.colorScheme.onPrimary,
+                                containerColor = Color.White.copy(alpha = 0.2f)
+                            ),
+                            border = null
+                        )
                     }
                 }
-            )
+            }
         },
         floatingActionButton = {
             FloatingActionButton(

@@ -6,9 +6,9 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "users")
 data class User(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val username: String,
-    val passwordHash: String,
-    val role: UserRole, // ADMIN or OPERATOR
+    val username: String = "",
+    val passwordHash: String = "",
+    val role: UserRole = UserRole.OPERATOR, // ADMIN or OPERATOR
     val isActive: Boolean = true
 )
 

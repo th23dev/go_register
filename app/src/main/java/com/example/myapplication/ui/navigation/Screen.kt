@@ -15,4 +15,5 @@ sealed class Screen(val route: String, val title: String) {
     object Reports : Screen("reports", "Relatórios")
     object StockHistory : Screen("stock_history", "Histórico")
     object CashHistory : Screen("cash_history", "Histórico de Caixa")
+    object UserManagement : Screen("user_management", "Gerenciar Usuários")
 }

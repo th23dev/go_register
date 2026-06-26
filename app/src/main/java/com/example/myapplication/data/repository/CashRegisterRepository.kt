@@ -4,13 +4,15 @@ import com.example.myapplication.data.dao.CashRegisterDao
 import com.example.myapplication.data.model.CashRegister
 import com.example.myapplication.data.model.FinancialEntry
 import com.example.myapplication.data.model.FinancialExit
+import com.example.myapplication.data.remote.FirestoreService
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class CashRegisterRepository @Inject constructor(
-    private val cashRegisterDao: CashRegisterDao
+    private val cashRegisterDao: CashRegisterDao,
+    private val firestoreService: FirestoreService
 ) {
     fun getOpenRegister(): Flow<CashRegister?> = cashRegisterDao.getOpenRegister()
 
@@ -21,7 +23,8 @@ class CashRegisterRepository @Inject constructor(
             userId = userId,
             isOpen = true
         )
-        cashRegisterDao.openRegister(register)
+        val generatedId = cashRegisterDao.openRegister(register)
+        firestoreService.saveRegister(register.copy(id = generatedId))
     }
 
     suspend fun closeRegister(register: CashRegister, closingBalance: Double) {
@@ -31,11 +34,18 @@ class CashRegisterRepository @Inject constructor(
             isOpen = false
         )
         cashRegisterDao.updateRegister(closedRegister)
+        firestoreService.saveRegister(closedRegister)
     }
 
-    suspend fun addEntry(entry: FinancialEntry) = cashRegisterDao.insertFinancialEntry(entry)
+    suspend fun addEntry(entry: FinancialEntry) {
+        val id = cashRegisterDao.insertFinancialEntry(entry)
+        firestoreService.saveEntry(entry.copy(id = id))
+    }
 
-    suspend fun addExit(exit: FinancialExit) = cashRegisterDao.insertFinancialExit(exit)
+    suspend fun addExit(exit: FinancialExit) {
+        val id = cashRegisterDao.insertFinancialExit(exit)
+        firestoreService.saveExit(exit.copy(id = id))
+    }
 
     fun getEntries(registerId: Long): Flow<List<FinancialEntry>> = cashRegisterDao.getEntriesForRegister(registerId)
 
@@ -45,9 +55,15 @@ class CashRegisterRepository @Inject constructor(
 
     fun getRecentExits(limit: Int): Flow<List<FinancialExit>> = cashRegisterDao.getRecentExits(limit)
 
-    suspend fun cancelEntry(entryId: Long) = cashRegisterDao.cancelEntry(entryId)
+    suspend fun cancelEntry(entryId: Long) {
+        cashRegisterDao.cancelEntry(entryId)
+        firestoreService.updateEntryStatus(entryId, true)
+    }
 
-    suspend fun cancelExit(exitId: Long) = cashRegisterDao.cancelExit(exitId)
+    suspend fun cancelExit(exitId: Long) {
+        cashRegisterDao.cancelExit(exitId)
+        firestoreService.updateExitStatus(exitId, true)
+    }
 
     fun getEntriesForDay(timestamp: Long): Flow<List<FinancialEntry>> = cashRegisterDao.getEntriesFromTimestamp(timestamp)
 

@@ -10,7 +10,7 @@ interface SupplierDao {
     fun getAllSuppliers(): Flow<List<Supplier>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSupplier(supplier: Supplier)
+    suspend fun insertSupplier(supplier: Supplier): Long
 
     @Delete
     suspend fun deleteSupplier(supplier: Supplier)

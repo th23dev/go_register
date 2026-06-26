@@ -12,16 +12,16 @@ interface CashRegisterDao {
     fun getOpenRegister(): Flow<CashRegister?>
 
     @Insert
-    suspend fun openRegister(register: CashRegister)
+    suspend fun openRegister(register: CashRegister): Long
 
     @Update
     suspend fun updateRegister(register: CashRegister)
 
     @Insert
-    suspend fun insertFinancialEntry(entry: FinancialEntry)
+    suspend fun insertFinancialEntry(entry: FinancialEntry): Long
 
     @Insert
-    suspend fun insertFinancialExit(exit: FinancialExit)
+    suspend fun insertFinancialExit(exit: FinancialExit): Long
 
     @Query("SELECT * FROM financial_entries WHERE cashRegisterId = :registerId")
     fun getEntriesForRegister(registerId: Long): Flow<List<FinancialEntry>>

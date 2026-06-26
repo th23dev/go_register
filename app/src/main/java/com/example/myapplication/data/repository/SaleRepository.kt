@@ -4,6 +4,7 @@ import com.example.myapplication.data.dao.ProductDao
 import com.example.myapplication.data.dao.SaleDao
 import com.example.myapplication.data.dao.StockMovementDao
 import com.example.myapplication.data.model.*
+import com.example.myapplication.data.remote.FirestoreService
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -12,7 +13,8 @@ import javax.inject.Singleton
 class SaleRepository @Inject constructor(
     private val saleDao: SaleDao,
     private val productDao: ProductDao,
-    private val stockMovementDao: StockMovementDao
+    private val stockMovementDao: StockMovementDao,
+    private val firestoreService: FirestoreService
 ) {
     suspend fun completeSale(sale: Sale, items: List<SaleItem>) {
         // 1. Check stock for all items first
@@ -23,16 +25,28 @@ class SaleRepository @Inject constructor(
             }
         }
 
-        // 2. Insert sale and items
-        saleDao.completeSale(sale, items)
+        // 2. Insert sale locally and get generated ID
+        val saleId = saleDao.insertSale(sale)
+        val itemsWithId = items.map { it.copy(saleId = saleId) }
+        saleDao.insertSaleItems(itemsWithId)
+        
+        val finalSale = sale.copy(id = saleId)
 
-        // 3. Update stock and record movement for each item
+        // 3. Push to Firestore
+        firestoreService.saveSale(finalSale, itemsWithId)
+
+        // 4. Update stock and record movement for each item
         items.forEach { item ->
             val rows = productDao.updateStock(item.productId, -item.quantity)
             if (rows == 0) {
                 throw IllegalStateException("Falha ao atualizar estoque. Estoque insuficiente para o item ${item.productId}")
             }
             
+            // Push updated product to Firestore
+            productDao.getProductById(item.productId)?.let {
+                firestoreService.saveProduct(it)
+            }
+
             stockMovementDao.insertMovement(
                 StockMovement(
                     productId = item.productId,
@@ -56,13 +70,22 @@ class SaleRepository @Inject constructor(
         saleDao.getSalesInRangeWithProducts(startTime, endTime)
 
     suspend fun cancelSale(saleId: Long) {
-        // 1. Mark sale as cancelled
+        // 1. Mark sale as cancelled locally
         saleDao.cancelSale(saleId)
+        
+        // 2. Update Firestore
+        firestoreService.updateSaleStatus(saleId, true)
 
-        // 2. Revert stock
+        // 3. Revert stock
         val items = saleDao.getItemsForSale(saleId)
         items.forEach { item ->
             productDao.updateStock(item.productId, item.quantity)
+            
+            // Push updated product to Firestore
+            productDao.getProductById(item.productId)?.let {
+                firestoreService.saveProduct(it)
+            }
+
             stockMovementDao.insertMovement(
                 StockMovement(
                     productId = item.productId,

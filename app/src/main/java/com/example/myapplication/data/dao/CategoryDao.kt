@@ -10,7 +10,7 @@ interface CategoryDao {
     fun getAllCategories(): Flow<List<Category>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertCategory(category: Category)
+    suspend fun insertCategory(category: Category): Long
 
     @Delete
     suspend fun deleteCategory(category: Category)

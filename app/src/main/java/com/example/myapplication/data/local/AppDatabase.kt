@@ -19,7 +19,7 @@ import com.example.myapplication.data.model.*
         FinancialEntry::class,
         FinancialExit::class
     ],
-    version = 4,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

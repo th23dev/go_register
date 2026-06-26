@@ -25,6 +25,7 @@ class AuthViewModel @Inject constructor(
 
     init {
         createInitialAdmin()
+        createInitialOperator()
     }
 
     fun login(username: String, password: String) {
@@ -54,6 +55,21 @@ class AuthViewModel @Inject constructor(
                         username = "admin",
                         passwordHash = "admin",
                         role = UserRole.ADMIN
+                    )
+                )
+            }
+        }
+    }
+
+    fun createInitialOperator() {
+        viewModelScope.launch {
+            val operator = userRepository.getUserByUsername("funcionario")
+            if (operator == null) {
+                userRepository.insertUser(
+                    User(
+                        username = "funcionario",
+                        passwordHash = "123",
+                        role = UserRole.OPERATOR
                     )
                 )
             }

@@ -16,7 +16,7 @@ interface ProductDao {
     fun getLowStockProducts(): Flow<List<Product>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertProduct(product: Product)
+    suspend fun insertProduct(product: Product): Long
 
     @Update
     suspend fun updateProduct(product: Product)

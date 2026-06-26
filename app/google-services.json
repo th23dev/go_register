@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "1071850298174",
+    "firebase_url": "https://goregister-7394b-default-rtdb.firebaseio.com",
+    "project_id": "goregister-7394b",
+    "storage_bucket": "goregister-7394b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1071850298174:android:a058890d6800d3a81c2a6f",
+        "android_client_info": {
+          "package_name": "com.example.myapplication"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDaNbVpvkGov4vtabbk-bAWOpb7nDpmzrA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

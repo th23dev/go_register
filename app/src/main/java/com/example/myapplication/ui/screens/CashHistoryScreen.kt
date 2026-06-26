@@ -1,18 +1,21 @@
 package com.example.myapplication.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.FilterListOff
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.viewmodel.CashRegisterViewModel
@@ -26,30 +29,91 @@ fun CashHistoryScreen(
     onBack: () -> Unit
 ) {
     val reports by viewModel.allRegisterReports.collectAsState()
-    val dateFormat = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+    val locale = Locale("pt", "BR")
+    val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", locale) }
+    val filterFormat = remember { SimpleDateFormat("dd/MM/yyyy", locale) }
+
+    var showDatePicker by remember { mutableStateOf(false) }
+    var selectedDateMillis by remember { mutableStateOf<Long?>(null) }
+
+    val filteredReports = remember(reports, selectedDateMillis) {
+        if (selectedDateMillis == null) {
+            reports
+        } else {
+            val filterCal = Calendar.getInstance(locale).apply {
+                timeInMillis = selectedDateMillis!!
+            }
+            val filterStr = filterFormat.format(filterCal.time)
+            
+            reports.filter { 
+                filterFormat.format(Date(it.register.openingTimestamp)) == filterStr
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Histórico de Fechamentos", fontWeight = FontWeight.Bold) },
+                title = { 
+                    Column {
+                        Text(
+                            "Histórico de Caixa", 
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(start = 12.dp)
+                        )
+                        if (selectedDateMillis != null) {
+                            val cal = Calendar.getInstance(locale).apply { timeInMillis = selectedDateMillis!! }
+                            Text(
+                                text = "Filtrando: ${filterFormat.format(cal.time)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                                modifier = Modifier.padding(start = 12.dp)
+                            )
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 },
+                actions = {
+                    if (selectedDateMillis != null) {
+                        IconButton(onClick = { selectedDateMillis = null }) {
+                            Icon(Icons.Default.FilterListOff, contentDescription = "Limpar Filtro", tint = MaterialTheme.colorScheme.onPrimary)
+                        }
+                    }
+                    IconButton(onClick = { showDatePicker = true }) {
+                        Icon(Icons.Default.CalendarMonth, contentDescription = "Filtrar por data", tint = MaterialTheme.colorScheme.onPrimary)
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { padding ->
-        if (reports.isEmpty()) {
+        if (filteredReports.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.History, null, modifier = Modifier.size(64.dp), tint = Color.LightGray)
+                    Icon(
+                        imageVector = if (selectedDateMillis == null) Icons.Default.History else Icons.Default.CalendarMonth, 
+                        contentDescription = null, 
+                        modifier = Modifier.size(64.dp), 
+                        tint = Color.LightGray
+                    )
                     Spacer(modifier = Modifier.height(16.dp))
-                    Text("Nenhum histórico encontrado", color = Color.Gray)
+                    Text(
+                        text = if (selectedDateMillis == null) "Nenhum histórico encontrado" else "Nenhum fechamento nesta data", 
+                        color = Color.Gray
+                    )
+                    if (selectedDateMillis != null) {
+                        TextButton(onClick = { selectedDateMillis = null }) {
+                            Text("Ver todo o histórico")
+                        }
+                    }
                 }
             }
         } else {
@@ -58,7 +122,7 @@ fun CashHistoryScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(reports) { report ->
+                items(filteredReports) { report ->
                     val register = report.register
                     ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -153,6 +217,61 @@ fun CashHistoryScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        val config = Configuration(LocalConfiguration.current).apply {
+            setLocale(locale)
+        }
+        
+        CompositionLocalProvider(
+            LocalConfiguration provides config
+        ) {
+            val datePickerState = rememberDatePickerState()
+            
+            DatePickerDialog(
+                onDismissRequest = { showDatePicker = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            selectedDateMillis = datePickerState.selectedDateMillis
+                            showDatePicker = false
+                        }
+                    ) {
+                        Text("FILTRAR")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDatePicker = false }) {
+                        Text("CANCELAR")
+                    }
+                }
+            ) {
+                DatePicker(
+                    state = datePickerState,
+                    title = { 
+                        Text(
+                            "Selecione a data", 
+                            modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
+                        ) 
+                    },
+                    headline = { 
+                        val selectedDate = datePickerState.selectedDateMillis
+                        val text = if (selectedDate != null) {
+                            val cal = Calendar.getInstance(locale).apply { timeInMillis = selectedDate }
+                            val sdf = SimpleDateFormat("E, d 'de' MMMM", locale)
+                            sdf.format(cal.time).replaceFirstChar { it.uppercase() }
+                        } else {
+                            "Selecione uma data"
+                        }
+                        Text(
+                            text, 
+                            modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp)
+                        )
+                    }
+                )
             }
         }
     }

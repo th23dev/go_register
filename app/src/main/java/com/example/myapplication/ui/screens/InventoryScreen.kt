@@ -43,7 +43,8 @@ fun InventoryScreen(
                             Text(
                                 "Estoque", 
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 12.dp)
                             ) 
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -51,6 +52,7 @@ fun InventoryScreen(
                             titleContentColor = MaterialTheme.colorScheme.onPrimary,
                             actionIconContentColor = MaterialTheme.colorScheme.onPrimary
                         ),
+                        windowInsets = WindowInsets(0.dp),
                         actions = {
                             IconButton(onClick = onViewHistory) {
                                 Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Histórico")

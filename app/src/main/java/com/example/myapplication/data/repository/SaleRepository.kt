@@ -52,6 +52,9 @@ class SaleRepository @Inject constructor(
     fun getRecentSalesWithProductNames(limit: Int): Flow<List<com.example.myapplication.data.dao.SaleWithProductNames>> = 
         saleDao.getRecentSalesWithProductNames(limit)
 
+    suspend fun getSalesInRangeWithProducts(startTime: Long, endTime: Long): List<com.example.myapplication.data.dao.SaleWithProductNames> =
+        saleDao.getSalesInRangeWithProducts(startTime, endTime)
+
     suspend fun cancelSale(saleId: Long) {
         // 1. Mark sale as cancelled
         saleDao.cancelSale(saleId)

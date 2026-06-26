@@ -26,6 +26,20 @@ interface SaleDao {
     @Query("SELECT * FROM sales ORDER BY timestamp DESC LIMIT :limit")
     fun getRecentSales(limit: Int): Flow<List<Sale>>
 
+    @Query("SELECT * FROM sales WHERE timestamp >= :startTime AND timestamp <= :endTime")
+    suspend fun getSalesInRange(startTime: Long, endTime: Long): List<Sale>
+
+    @Query("""
+        SELECT s.*, GROUP_CONCAT(CAST(si.quantity AS INTEGER) || 'x ' || p.name, ', ') as productNames
+        FROM sales s 
+        LEFT JOIN sale_items si ON s.id = si.saleId 
+        LEFT JOIN products p ON si.productId = p.id 
+        WHERE s.timestamp >= :startTime AND s.timestamp <= :endTime
+        GROUP BY s.id 
+        ORDER BY s.timestamp ASC
+    """)
+    suspend fun getSalesInRangeWithProducts(startTime: Long, endTime: Long): List<SaleWithProductNames>
+
     @Query("UPDATE sales SET isCancelled = 1 WHERE id = :saleId")
     suspend fun cancelSale(saleId: Long)
 

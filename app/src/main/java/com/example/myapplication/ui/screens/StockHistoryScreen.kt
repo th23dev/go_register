@@ -25,12 +25,18 @@ fun StockHistoryScreen(viewModel: StockMovementViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Histórico de Estoque") },
+                title = { 
+                    Text(
+                        "Histórico de Estoque",
+                        modifier = Modifier.padding(start = 12.dp)
+                    ) 
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
                     }
-                }
+                },
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { padding ->

@@ -63,11 +63,18 @@ fun POSScreen(
     Scaffold(
         topBar = { 
             TopAppBar(
-                title = { Text("Ponto de Venda (PDV)", fontWeight = FontWeight.Bold) },
+                title = { 
+                    Text(
+                        "Ponto de Venda (PDV)", 
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 12.dp)
+                    ) 
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
                 ),
+                windowInsets = WindowInsets(0.dp),
                 actions = {
                     if (cartItems.isNotEmpty()) {
                         IconButton(onClick = { showConfirmClearCart = true }) {

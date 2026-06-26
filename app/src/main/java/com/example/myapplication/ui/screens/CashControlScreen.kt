@@ -37,11 +37,18 @@ fun CashControlScreen(viewModel: CashRegisterViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Controle de Caixa", fontWeight = FontWeight.Bold) },
+                title = { 
+                    Text(
+                        "Controle de Caixa", 
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 12.dp)
+                    ) 
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary
-                )
+                ),
+                windowInsets = WindowInsets(0.dp)
             )
         }
     ) { padding ->
@@ -170,22 +177,33 @@ fun CashControlScreen(viewModel: CashRegisterViewModel) {
                         Spacer(modifier = Modifier.height(16.dp))
                         
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val isInputValid = amount.isNotBlank() && description.isNotBlank()
                             Button(
-                                onClick = { if (amount.isNotBlank()) showPaymentMethodDialog = TransactionType.ENTRY },
+                                onClick = { if (isInputValid) showPaymentMethodDialog = TransactionType.ENTRY },
                                 modifier = Modifier.weight(1f).height(50.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                                enabled = isInputValid
                             ) {
                                 Icon(Icons.Default.Add, null)
                                 Text("ENTRADA")
                             }
                             Button(
-                                onClick = { if (amount.isNotBlank()) showPaymentMethodDialog = TransactionType.EXIT },
+                                onClick = { if (isInputValid) showPaymentMethodDialog = TransactionType.EXIT },
                                 modifier = Modifier.weight(1f).height(50.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                                enabled = isInputValid
                             ) {
                                 Icon(Icons.Default.Remove, null)
                                 Text("SAÍDA")
                             }
+                        }
+                        if (amount.isNotBlank() && description.isBlank()) {
+                            Text(
+                                "A descrição é obrigatória para realizar o lançamento.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
                         }
                     }
                 }

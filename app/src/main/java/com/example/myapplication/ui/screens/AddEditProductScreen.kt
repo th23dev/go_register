@@ -60,12 +60,19 @@ fun AddEditProductScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (productId == null) "Adicionar Produto" else "Editar Produto", fontWeight = FontWeight.Bold) },
+                title = { 
+                    Text(
+                        if (productId == null) "Adicionar Produto" else "Editar Produto", 
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 12.dp)
+                    ) 
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar", tint = MaterialTheme.colorScheme.onPrimary)
                     }
                 },
+                windowInsets = WindowInsets(0.dp),
                 actions = {
                     Button(
                         onClick = {

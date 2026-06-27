@@ -11,16 +11,16 @@ interface CashRegisterDao {
     @Query("SELECT * FROM cash_register WHERE isOpen = 1 LIMIT 1")
     fun getOpenRegister(): Flow<CashRegister?>
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun openRegister(register: CashRegister): Long
 
     @Update
     suspend fun updateRegister(register: CashRegister)
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFinancialEntry(entry: FinancialEntry): Long
 
-    @Insert
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFinancialExit(exit: FinancialExit): Long
 
     @Query("SELECT * FROM financial_entries WHERE cashRegisterId = :registerId")

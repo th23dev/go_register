@@ -91,18 +91,17 @@ class SyncViewModel @Inject constructor(
                 }
             }
 
-            // Observe Sales (New!)
+            // Observe Sales
             launch {
                 firestoreService.observeSales().collectLatest { firestoreSales ->
                     firestoreSales.forEach { fs ->
                         try {
-                            val saleId = fs.sale.id
-                            // 1. Insert/Update the sale itself
-                            saleDao.insertSale(fs.sale)
-                            // 2. Insert/Update the items for this sale
-                            saleDao.insertSaleItems(fs.items.map { it.copy(saleId = saleId) })
+                            if (fs.sale.id > 0) {
+                                saleDao.insertSale(fs.sale)
+                                saleDao.insertSaleItems(fs.items.map { it.copy(saleId = fs.sale.id) })
+                            }
                         } catch (e: Exception) {
-                            android.util.Log.e("Sync", "Failed to sync sale: ${e.message}")
+                            android.util.Log.e("Sync", "Failed to sync sale ${fs.sale.id}: ${e.message}")
                         }
                     }
                 }
